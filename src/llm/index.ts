@@ -77,9 +77,17 @@ class GuardedLlm implements LlmClient {
       roundTrips: response.roundTrips,
       inputTokens: response.usage.inputTokens,
       outputTokens: response.usage.outputTokens,
+      thinkingTokens: response.usage.thinkingTokens,
       durationMs
     })
-    await recordLlmUsage(today, request.label, response.usage)
+    await recordLlmUsage(today, {
+      at: new Date(),
+      label: request.label,
+      teamId: request.teamId ?? '',
+      inputTokens: response.usage.inputTokens,
+      outputTokens: response.usage.outputTokens,
+      thinkingTokens: response.usage.thinkingTokens
+    })
 
     if (config.llm.cache) {
       await this.cache.write(key, this.inner.provider, model, request.label, response)

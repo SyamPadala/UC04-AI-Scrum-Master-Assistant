@@ -54,10 +54,9 @@ export interface Store {
   allTeams: () => Promise<TeamConfig[]>
   configChangesFor: (teamId: string, limit?: number) => Promise<ConfigChange[]>
   reserveLlmCall: (localDate: string, maxPerDay: number) => Promise<boolean>
-  recordLlmUsage: (localDate: string, label: string, usage: { inputTokens: number, outputTokens: number }) => Promise<void>
-  llmUsageForDates: (dates: string[]) => Promise<Array<{
-    localDate: string, calls: number, inputTokens: number, outputTokens: number, byLabel: Record<string, number>
-  }>>
+  recordLlmUsage: (localDate: string, call: LlmCallRecord) => Promise<void>
+  llmUsageForDates: (dates: string[]) => Promise<LlmDayUsage[]>
+  llmCallsFor: (localDate: string) => Promise<LlmCallRecord[]>
   llmUsageFor: (localDate: string) => Promise<{ calls: number, inputTokens: number, outputTokens: number }>
   claimBlockerAlert: (teamId: string, memberId: string, localDate: string, blockerHash: string) => Promise<ClaimOutcome>
   releaseBlockerAlert: (teamId: string, memberId: string, localDate: string, blockerHash: string) => Promise<void>
@@ -79,4 +78,26 @@ export interface Store {
   saveBotTeam: (team: BotTeam) => Promise<void>
   botTeams: () => Promise<BotTeam[]>
   getChannelRef: (teamId: string) => Promise<string | undefined>
+}
+
+/**
+ * One completed model call (SPEC-008 10u). Numbers and the team only — never
+ * the prompt, the reply or who the update was from (Privacy NFR).
+ */
+export interface LlmCallRecord {
+  at: Date
+  label: string
+  /** Empty when the call was made for no team. */
+  teamId: string
+  inputTokens: number
+  outputTokens: number
+  thinkingTokens: number
+}
+
+/** A day's completed calls; tokens are input + output + thinking. */
+export interface LlmDayUsage {
+  localDate: string
+  calls: number
+  tokensByLabel: Record<string, number>
+  totalTokens: number
 }

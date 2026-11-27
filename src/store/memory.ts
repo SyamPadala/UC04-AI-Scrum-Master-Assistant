@@ -1,7 +1,7 @@
 import type {
   ApprovalRequest, BotTeam, ConfigChange, JobType, NonResponderFlag, ParticipationRecord, RunLog, ScrumMaster, TeamConfig
 } from '../types.js'
-import type { ClaimOutcome, Store } from './types.js'
+import type { ClaimOutcome, LlmCallRecord, LlmDayUsage, Store } from './types.js'
 
 /**
  * The in-memory adapter of the database contract (M17): for tests and local
@@ -14,6 +14,17 @@ const runId = (teamId: string, localDate: string, jobType: JobType): string => `
 const approvalId = (teamId: string, localDate: string, memberId: string, key: string): string => `${teamId}_${localDate}_${memberId}_${key}`
 const flagId =(teamId: string, memberId: string, missedDates: string[]): string => `${teamId}_${memberId}_${missedDates[0]}`
 
+function dayUsage (localDate: string, calls: LlmCallRecord[]): LlmDayUsage {
+  const tokensByLabel: Record<string, number> = {}
+  let totalTokens = 0
+  for (const call of calls) {
+    const tokens = call.inputTokens + call.outputTokens + call.thinkingTokens
+    tokensByLabel[call.label] = (tokensByLabel[call.label] ?? 0) + tokens
+    totalTokens += tokens
+  }
+  return { localDate, calls: calls.length, tokensByLabel, totalTokens }
+}
+
 export function memoryStore (): Store {
   const teams = new Map<string, TeamConfig>()
   const channelRefs = new Map<string, string>()
@@ -24,6 +35,7 @@ export function memoryStore (): Store {
   const flags = new Map<string, NonResponderFlag>()
   const changes: ConfigChange[] = []
   const usage = new Map<string, Record<string, number>>()
+  const llmCalls = new Map<string, LlmCallRecord[]>()
   const claims = new Set<string>()
   const botTeamList = new Map<string, BotTeam>()
   const approvals = new Map<string, ApprovalRequest>()
@@ -146,21 +158,21 @@ export function memoryStore (): Store {
       usage.set(localDate, { ...day, calls: (day.calls ?? 0) + 1 })
       return true
     },
-    recordLlmUsage: async (localDate, label, used) => {
+    recordLlmUsage: async (localDate, call) => {
+      const list = llmCalls.get(localDate) ?? []
+      list.push(copy(call))
+      llmCalls.set(localDate, list)
       const day = usage.get(localDate) ?? {}
       usage.set(localDate, {
         ...day,
-        inputTokens: (day.inputTokens ?? 0) + used.inputTokens,
-        outputTokens: (day.outputTokens ?? 0) + used.outputTokens,
-        [`calls_${label}`]: (day[`calls_${label}`] ?? 0) + 1
+        inputTokens: (day.inputTokens ?? 0) + call.inputTokens,
+        outputTokens: (day.outputTokens ?? 0) + call.outputTokens
       })
     },
-    llmUsageForDates: async (dates) => dates.map((localDate) => {
-      const day = usage.get(localDate) ?? {}
-      const byLabel: Record<string, number> = {}
-      for (const [key, value] of Object.entries(day)) if (key.startsWith('calls_')) byLabel[key.slice(6)] = value
-      return { localDate, calls: day.calls ?? 0, inputTokens: day.inputTokens ?? 0, outputTokens: day.outputTokens ?? 0, byLabel }
-    }),
+    llmUsageForDates: async (dates) => dates.map((localDate) => dayUsage(localDate, llmCalls.get(localDate) ?? [])),
+    llmCallsFor: async (localDate) => (llmCalls.get(localDate) ?? [])
+      .map(copy)
+      .sort((a, b) => a.at.getTime() - b.at.getTime()),
     llmUsageFor: async (localDate) => {
       const day = usage.get(localDate) ?? {}
       return { calls: day.calls ?? 0, inputTokens: day.inputTokens ?? 0, outputTokens: day.outputTokens ?? 0 }

@@ -66,7 +66,8 @@ export class AnthropicClient implements LlmClient {
           .trim()
         return {
           text,
-          usage: { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens },
+          // Anthropic counts any thinking inside output_tokens; there is no separate figure.
+          usage: { inputTokens, outputTokens, thinkingTokens: 0, totalTokens: inputTokens + outputTokens },
           roundTrips,
           fromCache: false
         }

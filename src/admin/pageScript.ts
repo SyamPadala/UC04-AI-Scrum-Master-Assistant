@@ -591,54 +591,78 @@ export function adminScript (icon: (name: string) => string): string {
     const total = days.reduce((sum, d) => sum + d.calls, 0)
     $('l-today').textContent = fmt(today.calls)
     $('l-today-label').textContent = 'Calls today · limit ' + fmt(u.maxCallsPerDay)
-    $('l-tokens').textContent = fmt(today.inputTokens + today.outputTokens)
+    $('l-tokens').textContent = fmt(today.totalTokens)
     $('l-total').textContent = fmt(total)
     $('l-total-label').textContent = 'Calls, last ' + days.length + ' days'
     $('l-live').textContent = u.live ? 'Live' : 'Offline'
     $('l-live-ic').className = 'ic ' + (u.live ? 'ok' : 'warn')
     $('l-model').textContent = u.provider + ' · ' + u.model
 
-    const max = Math.max(1, ...days.map((d) => d.calls))
-    const step = max <= 5 ? 1 : Math.ceil(max / 4)
-    const top = Math.ceil(max / step) * step
-    const chart = $('l-chart')
-    chart.replaceChildren()
-    for (let v = step; v <= top; v += step) {
-      const g = el('div', null, 'gridline')
-      g.style.bottom = (v / top * 100) + '%'
-      g.append(el('span', String(v)))
-      chart.append(g)
-    }
-    const axis = $('l-axis')
-    axis.replaceChildren()
-    days.forEach((d, i) => {
-      const slot = el('div', null, 'bar-slot')
-      const bar = el('div', null, 'bar' + (d.calls === 0 ? ' zero' : ''))
-      bar.style.height = (d.calls / top * 100) + '%'
-      const tip = el('div', null, 'tip')
-      tip.append(el('div', d.localDate))
-      tip.append(el('div', fmt(d.calls) + ' calls · ' + fmt(d.inputTokens + d.outputTokens) + ' tokens'))
-      slot.append(bar, tip)
-      chart.append(slot)
-      axis.append(el('span', (days.length - 1 - i) % 2 === 0 ? d.localDate.slice(5) : ''))
-    })
-
-    const used = Math.min(100, today.calls / u.maxCallsPerDay * 100)
+    // The limit counts every attempt, failed ones too, so it has its own figure.
+    const used = Math.min(100, u.limitUsedToday / u.maxCallsPerDay * 100)
     $('l-meter').style.width = used + '%'
-    $('l-cap').textContent = 'Today: ' + fmt(today.calls) + ' of ' + fmt(u.maxCallsPerDay) + ' calls allowed (' + used.toFixed(1) + '%). The daily limit stops runaway spending.'
+    $('l-cap').textContent = 'Today: ' + fmt(u.limitUsedToday) + ' of ' + fmt(u.maxCallsPerDay) + ' calls allowed (' + used.toFixed(1) + '%). The daily limit stops runaway spending.'
 
     const rows = $('l-rows')
     rows.replaceChildren()
     for (const d of [...days].reverse()) {
-      const tr = el('tr')
+      const tr = el('tr', null, 'day-row')
+      tr.tabIndex = 0
+      tr.setAttribute('aria-expanded', 'false')
       tr.append(el('td', d.localDate))
       tr.append(el('td', fmt(d.calls), 'right num'))
-      tr.append(el('td', fmt(d.byLabel.agent1 || 0), 'right num hide-sm'))
-      tr.append(el('td', fmt(d.byLabel.agent2 || 0), 'right num hide-sm'))
-      tr.append(el('td', fmt(d.inputTokens), 'right num'))
-      tr.append(el('td', fmt(d.outputTokens), 'right num'))
+      tr.append(el('td', fmt(d.tokensByLabel.agent1 || 0), 'right num'))
+      tr.append(el('td', fmt(d.tokensByLabel.agent2 || 0), 'right num'))
+      tr.append(el('td', fmt(d.totalTokens), 'right num'))
+      const toggle = () => toggleDay(tr, d.localDate).catch((e) => toast(e.message, true))
+      tr.addEventListener('click', toggle)
+      tr.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle() } })
       rows.append(tr)
     }
+  }
+
+  // SPEC-008 10u: a day's calls open underneath its row; a second click closes them.
+  async function toggleDay (tr, date) {
+    const open = tr.nextElementSibling && tr.nextElementSibling.classList.contains('day-calls')
+    if (open) {
+      tr.nextElementSibling.remove()
+      tr.classList.remove('open')
+      tr.setAttribute('aria-expanded', 'false')
+      return
+    }
+    const { calls } = await api('GET', '/llm/' + date)
+    const holder = el('tr', null, 'day-calls')
+    const cell = el('td')
+    cell.colSpan = 5
+    if (calls.length === 0) {
+      cell.append(el('div', 'No calls recorded on this day.', 'muted'))
+    } else {
+      const table = el('table')
+      const head = el('tr')
+      for (const [label, right] of [['Time', false], ['Agent', false], ['Team', false], ['Input', true], ['Output', true], ['Thinking', true], ['Total', true]]) {
+        head.append(el('th', label, right ? 'right' : ''))
+      }
+      const thead = el('thead')
+      thead.append(head)
+      const body = el('tbody')
+      for (const c of calls) {
+        const row = el('tr')
+        row.append(el('td', new Date(c.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })))
+        row.append(el('td', c.agent))
+        row.append(el('td', c.team))
+        row.append(el('td', fmt(c.inputTokens), 'right num'))
+        row.append(el('td', fmt(c.outputTokens), 'right num'))
+        row.append(el('td', fmt(c.thinkingTokens), 'right num'))
+        row.append(el('td', fmt(c.totalTokens), 'right num'))
+        body.append(row)
+      }
+      table.append(thead, body)
+      cell.append(table)
+    }
+    holder.append(cell)
+    tr.after(holder)
+    tr.classList.add('open')
+    tr.setAttribute('aria-expanded', 'true')
   }
 
   async function load () {
@@ -766,6 +790,8 @@ export function adminScript (icon: (name: string) => string): string {
     const { teams, isAdmin } = await api('GET', '/teams')
     // Known before any team loads, so an admin can create the first team.
     $('new-team-btn').hidden = !isAdmin
+    // SPEC-008 10u: LLM usage is for admins only.
+    $('llm-tab').hidden = !isAdmin
     if (teams.length === 0) {
       $('nothing').hidden = false
       $('stats').hidden = true

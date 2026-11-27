@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Approved (24 Sep 2026); amendment of 28 Sep 2026 (10d–10e) approved 28 Sep 2026; amendment of 29 Sep 2026 (10f–10k, roles) approved 29 Sep 2026; amendment of 30 Sep 2026 (10l) approved 30 Sep 2026; 10m, 10n approved 5 Oct 2026; 10o, 10p, 10q approved 8 Oct 2026; 10r proposed 10 Oct 2026, awaiting approval; 10s approved 16 Oct 2026; 10t approved 23 Oct 2026 |
+| **Status** | Approved (24 Sep 2026); amendment of 28 Sep 2026 (10d–10e) approved 28 Sep 2026; amendment of 29 Sep 2026 (10f–10k, roles) approved 29 Sep 2026; amendment of 30 Sep 2026 (10l) approved 30 Sep 2026; 10m, 10n approved 5 Oct 2026; 10o, 10p, 10q approved 8 Oct 2026; 10r proposed 10 Oct 2026, awaiting approval; 10s approved 16 Oct 2026; 10t approved 23 Oct 2026; 10u approved with go-ahead 27 Nov 2026 |
 | **Delivers** | NFR Configuration; supports FR-08 (stakeholder list), FR-10 (per-team settings) |
 | **Assumptions** | A9 (configuration via a web admin panel, amended 24 Sep 2026) |
 | **Depends on** | SPEC-001 |
@@ -87,7 +87,7 @@ hand to test it. No script, no config file, no redeploy.
 10a. **LLM usage** — model calls and tokens per day for the last 14 days, split
     by Agent 1 and Agent 2, against the daily call limit; provider, model and
     whether live calls are on. Counts only (Privacy NFR). Added 24 Sep 2026 at
-    the user's request.
+    the user's request. *Replaced by 10u (27 Nov 2026).*
 
 **Teams and Scrum Master** — *added 26 Sep 2026. Both were out of scope here;
 the PRD never excluded them, and FR-10 plus the Configuration NFR need them.*
@@ -329,6 +329,36 @@ Dev team tab. Not an FR of its own: it serves FR-10 and the Configuration NFR.*
      or no longer allowed), on the first team in the list. Remembered in the
      browser only, never on the server.
 
+10u. *Added at the user's request; approved with go-ahead 27 Nov 2026.*
+     **LLM usage, per day and per call.** Replaces the Daily detail table of
+     10a.
+     - **Admin only.** The tab is shown only to an admin; the API refuses
+       anyone else (403). Scrum Masters no longer see it. (User, 27 Nov.)
+     - **One row per day**, last 14 days, newest first: Date, Calls,
+       Agent 1 tokens, Agent 2 tokens, Total tokens. Tokens here are input
+       plus output plus thinking.
+     - **Click a day** to open its calls underneath, oldest first, one row
+       per call: Time, Agent (Agent 1 or Agent 2), Team, Input tokens,
+       Output tokens, Thinking tokens, Total tokens. Click again to close. No member name
+       (user, 27 Nov), no prompt, no reply text — numbers and the team only
+       (Privacy NFR).
+     - **What is stored.** Each completed call saves one small record under
+       its day: time, agent, team, input, output and thinking tokens. The day record
+       keeps its totals per agent, so the day row needs no extra reads.
+     - **Calls column counts completed calls.** A call that fails gets no
+       tokens and no row. The daily call limit keeps its own counter, which
+       still counts every attempt.
+     - **Thinking tokens.** Gemini reports the model's thinking separately
+       from its answer and bills it as output. It is not recorded today, so
+       usage is under-counted. Read it from every reply (summed over a
+       call's round-trips, like input and output) and record it. Cached
+       tokens are not recorded (user, 27 Nov).
+     - **Accuracy test runs** stay apart and are not shown, as today.
+     - The tiles at the top and the daily-limit bar stay. The calls-per-day
+       chart is removed (user, 27 Nov).
+     - **Old data.** All 55 old usage records were deleted on 27 Nov 2026 at
+       the user's request; the page starts fresh.
+
 **Migration.** Scrum Team Alpha has its Scrum Master (Syam) on the roster. On
 deploy his stored chat is copied to `scrumMasters/`, and he is removed from
 Alpha's roster; he has no tracker rows or sprint stories today.
@@ -460,3 +490,4 @@ gives.
 | 21 | One Scrum Master runs two teams and sees both | Create Beta with the same Scrum Master | Selector lists both |
 | 22 | Scrum Master gets no reminder, still gets the blocker alert | Run now → reminder; send a blocker as a member | ReminderResult counts; alert card |
 | 23 | Overlap refused both ways | Unit tests | Test output |
+| 24 | LLM usage: day rows, click shows each call with agent, team and tokens; admin only (10u) | Unit tests on the store and the 403; sign in as admin and as a Scrum Master | Test output; screenshots |

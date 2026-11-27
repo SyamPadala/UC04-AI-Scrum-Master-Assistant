@@ -222,6 +222,7 @@ export async function extractUpdate (
     maxOutputTokens: 8192,
     timeoutMs: options.timeoutMs,
     label: 'agent1',
+    teamId: input.teamId,
     // Item 36: a stronger model than the summary's; empty means LLM_MODEL.
     ...(options.model === undefined || options.model === '' ? {} : { model: options.model })
   }

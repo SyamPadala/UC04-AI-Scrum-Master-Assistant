@@ -29,6 +29,8 @@ const responseSchema = z.object({
   usageMetadata: z.object({
     promptTokenCount: z.number().nullish(),
     candidatesTokenCount: z.number().nullish(),
+    // Billed as output but not part of candidatesTokenCount (SPEC-008 10u).
+    thoughtsTokenCount: z.number().nullish(),
     totalTokenCount: z.number().nullish()
   }).nullish()
 })
@@ -66,6 +68,7 @@ export class GeminiClient implements LlmClient {
 
     let inputTokens = 0
     let outputTokens = 0
+    let thinkingTokens = 0
     let roundTrips = 0
 
     // One pass per tool round-trip, plus the final answer. Each pass resends
@@ -76,6 +79,7 @@ export class GeminiClient implements LlmClient {
       roundTrips++
       inputTokens += body.usageMetadata?.promptTokenCount ?? 0
       outputTokens += body.usageMetadata?.candidatesTokenCount ?? 0
+      thinkingTokens += body.usageMetadata?.thoughtsTokenCount ?? 0
 
       const parts = body.candidates[0]?.content?.parts ?? []
       const calls = parts.filter((part) => part.functionCall != null)
@@ -84,7 +88,7 @@ export class GeminiClient implements LlmClient {
         const text = parts.map((part) => part.text ?? '').join('').trim()
         return {
           text,
-          usage: { inputTokens, outputTokens, totalTokens: inputTokens + outputTokens },
+          usage: { inputTokens, outputTokens, thinkingTokens, totalTokens: inputTokens + outputTokens + thinkingTokens },
           roundTrips,
           fromCache: false
         }

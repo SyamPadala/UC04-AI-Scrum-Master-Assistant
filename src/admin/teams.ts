@@ -6,7 +6,7 @@ import { runJobNow } from '../jobs/tick.js'
 import { DEFAULT_WORKING_DAYS } from '../jobs/schedule.js'
 import { cannotRun } from './guards.js'
 import { type Unknown } from './onboarding.js'
-import { allTeams, configChangesFor, getChannelRef, llmUsageForDates, recordConfigChange, reopenStandup as markReopened, runsForDate, saveTeam, scrumMasterOf, standupState } from '../store/index.js'
+import { allTeams, configChangesFor, getChannelRef, llmCallsFor, llmUsageFor, llmUsageForDates, recordConfigChange, reopenStandup as markReopened, runsForDate, saveTeam, scrumMasterOf, standupState } from '../store/index.js'
 import { checkSchedule, isValidTimezone, mayAdminister, normaliseEmail, overlapProblem } from './validate.js'
 import { Actor, AdminError, GraphUser, JOB_TYPES, applyChange, checkTeamsTeam, installForScrumMaster, jira, lookUpUser, teamsFor } from './common.js'
 import { setJiraProject } from './integrations.js'
@@ -245,13 +245,13 @@ export async function runNow (team: TeamConfig, rawJob: string, actor: Actor): P
 }
 
 /**
- * Model usage for the last `days` days (SPEC-008, LLM usage tab).
+ * Model usage for the last `days` days (SPEC-008 10u, LLM usage tab).
  *
- * Usage is counted per deployment, not per team, so any Scrum Master may see
- * it. Shows the guards that bound spending alongside the figures.
+ * Admin only (user, 27 Nov 2026): each call names its team, so a Scrum
+ * Master would otherwise see other teams' activity.
  */
 export async function llmUsage (actor: Actor, days = 14): Promise<unknown> {
-  if ((await teamsFor(actor)).length === 0) throw new AdminError(403, 'You are not the Scrum Master of any team.')
+  requireAdmin(actor)
   const now = Date.now()
   const dates: string[] = []
   for (let back = days - 1; back >= 0; back--) {
@@ -262,6 +262,33 @@ export async function llmUsage (actor: Actor, days = 14): Promise<unknown> {
     model: config.llm.model === '' ? '(provider default)' : config.llm.model,
     live: config.llm.live,
     maxCallsPerDay: config.llm.maxCallsPerDay,
+    limitUsedToday: (await llmUsageFor(dates[dates.length - 1])).calls,
     days: await llmUsageForDates(dates)
   }
+}
+
+const AGENT_NAMES: Record<string, string> = { agent1: 'Agent 1', agent2: 'Agent 2' }
+
+/** One day's calls, oldest first, for the row the admin opens (SPEC-008 10u). */
+export async function llmCalls (actor: Actor, date: string): Promise<{ calls: unknown[] }> {
+  requireAdmin(actor)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new AdminError(400, 'That is not a date.')
+  const names = new Map((await allTeams()).map((team) => [team.teamId, team.name]))
+  const calls = await llmCallsFor(date)
+  return {
+    calls: calls.map((call) => ({
+      at: call.at.toISOString(),
+      agent: AGENT_NAMES[call.label] ?? call.label,
+      // A team deleted since keeps its id, so the row is never blank.
+      team: call.teamId === '' ? '—' : names.get(call.teamId) ?? call.teamId,
+      inputTokens: call.inputTokens,
+      outputTokens: call.outputTokens,
+      thinkingTokens: call.thinkingTokens,
+      totalTokens: call.inputTokens + call.outputTokens + call.thinkingTokens
+    }))
+  }
+}
+
+function requireAdmin (actor: Actor): void {
+  if (!mayAdminister(actor.oid, config.admin.userIds)) throw new AdminError(403, 'Only an admin can see LLM usage.')
 }

@@ -9,7 +9,7 @@ import { memoryStore } from './memory.js'
  * never know which adapter is underneath.
  */
 
-export type { ClaimOutcome, Store } from './types.js'
+export type { ClaimOutcome, LlmCallRecord, LlmDayUsage, Store } from './types.js'
 
 let chosen: Store | undefined
 
@@ -55,6 +55,7 @@ export const configChangesFor: Store['configChangesFor'] = async (...args) => aw
 export const reserveLlmCall: Store['reserveLlmCall'] = async (...args) => await store().reserveLlmCall(...args)
 export const recordLlmUsage: Store['recordLlmUsage'] = async (...args) => await store().recordLlmUsage(...args)
 export const llmUsageForDates: Store['llmUsageForDates'] = async (...args) => await store().llmUsageForDates(...args)
+export const llmCallsFor: Store['llmCallsFor'] = async (...args) => await store().llmCallsFor(...args)
 export const llmUsageFor: Store['llmUsageFor'] = async (...args) => await store().llmUsageFor(...args)
 export const claimBlockerAlert: Store['claimBlockerAlert'] = async (...args) => await store().claimBlockerAlert(...args)
 export const releaseBlockerAlert: Store['releaseBlockerAlert'] = async (...args) => await store().releaseBlockerAlert(...args)

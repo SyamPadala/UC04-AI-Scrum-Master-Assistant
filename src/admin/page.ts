@@ -88,7 +88,7 @@ ${ADMIN_STYLES}
       <button role="tab" data-tab="readiness">${icon('check')} Readiness</button>
       <button role="tab" data-tab="run">${icon('play')} Run now</button>
       <button role="tab" data-tab="activity">${icon('activity')} Activity</button>
-      <button role="tab" data-tab="llm">${icon('cpu')} LLM usage</button>
+      <button role="tab" data-tab="llm" id="llm-tab" hidden>${icon('cpu')} LLM usage</button>
     </nav>
     <div class="me">
       <div class="avatar" style="background:linear-gradient(135deg,#5b5bd6,#8b5cf6)">${escapeHtml(initials)}</div>
@@ -255,17 +255,15 @@ ${ADMIN_STYLES}
         <div class="stat"><div class="ic" id="l-live-ic">${icon('bell')}</div><div><b id="l-live">—</b><span id="l-model">Model</span></div></div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Calls per day</h2><p>Every call to the model: reading an update (Agent 1) and writing the summary (Agent 2).</p></div></div>
+        <div class="card-head"><div><h2>Daily limit</h2><p>Every call to the model: reading an update (Agent 1) and writing the summary (Agent 2).</p></div></div>
         <div class="card-body">
-          <div id="l-chart" class="chart" role="img" aria-label="Model calls per day, last 14 days"></div>
-          <div id="l-axis" class="axis"></div>
-          <div style="margin-top:22px"><div class="muted" id="l-cap"></div><div class="meter"><div id="l-meter" style="width:0"></div></div></div>
+          <div><div class="muted" id="l-cap"></div><div class="meter"><div id="l-meter" style="width:0"></div></div></div>
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Daily detail</h2><p>Counts and token totals only. No update text is stored.</p></div></div>
+        <div class="card-head"><div><h2>Daily detail</h2><p>Click a day to see each call. Tokens are input + output + thinking. Numbers only: no update text, no member names.</p></div></div>
         <table>
-          <thead><tr><th>Date</th><th class="right">Calls</th><th class="right hide-sm">Agent 1</th><th class="right hide-sm">Agent 2</th><th class="right">Input tokens</th><th class="right">Output tokens</th></tr></thead>
+          <thead><tr><th>Date</th><th class="right">Calls</th><th class="right">Agent 1 tokens</th><th class="right">Agent 2 tokens</th><th class="right">Total tokens</th></tr></thead>
           <tbody id="l-rows"></tbody>
         </table>
       </div>

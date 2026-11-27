@@ -93,6 +93,13 @@ export const ADMIN_STYLES = `  :root {
   td { padding: 14px 22px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr:last-child td { border-bottom: 0; }
   tbody tr:hover td { background: var(--surface-2); }
+  /* LLM usage (SPEC-008 10u): a day row opens its calls underneath. */
+  tr.day-row { cursor: pointer; }
+  tr.day-row td:first-child::before { content: '▸'; display: inline-block; width: 16px; color: var(--muted); }
+  tr.day-row.open td:first-child::before { content: '▾'; }
+  tr.day-calls > td { padding: 0 22px 14px 38px; background: var(--surface-2); }
+  tr.day-calls table th { padding: 8px 12px; background: transparent; }
+  tr.day-calls table td { padding: 8px 12px; }
   .person { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; color: #fff; flex: none; }
   .person b { display: block; font-weight: 600; }
@@ -152,20 +159,6 @@ export const ADMIN_STYLES = `  :root {
   .timeline b { font-weight: 600; } .timeline small { display: block; color: var(--muted); font-size: 12.5px; }
   .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 
-  .chart { position: relative; height: 220px; display: flex; align-items: flex-end; gap: 2px; padding: 0 4px;
-    border-bottom: 1px solid var(--line); margin-top: 18px; }
-  .chart .gridline { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); pointer-events: none; }
-  .chart .gridline span { position: absolute; left: 0; top: -17px; font-size: 11px; color: var(--muted); }
-  .bar-slot { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; }
-  .bar { width: min(28px, 70%); background: var(--brand); border-radius: 4px 4px 0 0; transition: opacity .15s; }
-  .bar.zero { height: 2px !important; background: var(--line); border-radius: 1px; }
-  .chart:hover .bar { opacity: .45; }
-  .bar-slot:hover .bar { opacity: 1; }
-  .tip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
-    padding: 8px 10px; border-radius: 8px; font-size: 12px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 2; }
-  .bar-slot:hover .tip { opacity: 1; }
-  .axis { display: flex; gap: 2px; padding: 6px 4px 0; }
-  .axis span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
   .meter { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; margin-top: 8px; }
   .meter div { height: 100%; background: var(--brand); border-radius: 999px; }
   .num { font-variant-numeric: tabular-nums; }

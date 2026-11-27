@@ -26,6 +26,8 @@ export interface LlmRequest {
   timeoutMs: number
   /** Names the caller in usage records, e.g. 'agent1'. Never content. */
   label: string
+  /** The team the call is for, recorded with its usage (SPEC-008 10u). Never content. */
+  teamId?: string
   /** A model for this request only (SPEC-004 item 36); the client's own model when absent. */
   model?: string
 }
@@ -33,6 +35,8 @@ export interface LlmRequest {
 export interface LlmUsage {
   inputTokens: number
   outputTokens: number
+  /** The model's private reasoning, billed as output (SPEC-008 10u). */
+  thinkingTokens: number
   totalTokens: number
 }
 

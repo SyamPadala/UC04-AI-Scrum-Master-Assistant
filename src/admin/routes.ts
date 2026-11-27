@@ -6,7 +6,7 @@ import { cookie, readCookie, seal, unseal } from './session.js'
 import { adminPage } from './page.js'
 import {
   AdminError, addMember, addStakeholder, channelOptions, createTeam, linkJira, removeMember, removeStakeholder, reopenStandup, runNow,
-  llmUsage, onboarding, readiness, setChannel, setScrumMaster, setTeamsTeam, setTracker, teamFor, teamsFor, teamsTeamOptions, teamView,
+  llmCalls, llmUsage, onboarding, readiness, setChannel, setScrumMaster, setTeamsTeam, setTracker, teamFor, teamsFor, teamsTeamOptions, teamView,
   tickTrackerAccess, updateSchedule, provisionMember, finishLeaver, trackerLists, jiraProjects, setJiraProject, type Actor
 } from './service.js'
 
@@ -132,6 +132,7 @@ export function adminRouter (): express.Router {
     ({ message: await setScrumMaster(await teamFor(actor, request.params.teamId), (request.body as { email?: unknown }).email, actor) })))
 
   router.get('/api/llm', handle(async (_request, _response, actor) => await llmUsage(actor)))
+  router.get('/api/llm/:date', handle(async (request, _response, actor) => await llmCalls(actor, request.params.date)))
 
   router.get('/api/teams/:teamId', handle(async (request, _response, actor) =>
     await teamView(await teamFor(actor, request.params.teamId), actor)))

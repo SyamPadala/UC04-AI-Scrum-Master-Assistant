@@ -3,7 +3,7 @@ import { config } from '../config/env.js'
 import type {
   ApprovalRequest, BotTeam, ConfigChange, JobType, NonResponderFlag, ParticipationRecord, RunLog, RunOutcome, ScrumMaster, TeamConfig
 } from '../types.js'
-import type { ClaimOutcome, Store } from './types.js'
+import type { ClaimOutcome, LlmCallRecord, LlmDayUsage, Store } from './types.js'
 
 /**
  * Firestore holds configuration, conversation references and run metadata only.
@@ -413,25 +413,28 @@ export async function reserveLlmCall (localDate: string, maxPerDay: number): Pro
   }
 }
 
-/** Records what a completed call actually cost. Token counts only. */
-export async function recordLlmUsage (
-  localDate: string, label: string,
-  usage: { inputTokens: number, outputTokens: number }
-): Promise<void> {
+/**
+ * Records what a completed call actually cost (SPEC-008 10u): one record per
+ * call under its day, and the day's running totals per agent, in one
+ * transaction. Numbers and the team only — never prompt or reply text.
+ */
+export async function recordLlmUsage (localDate: string, call: LlmCallRecord): Promise<void> {
   const ref = db().collection('llmUsage').doc(localDate)
+  const tokens = call.inputTokens + call.outputTokens + call.thinkingTokens
   try {
     await db().runTransaction(async (tx) => {
       const doc = await tx.get(ref)
       const data = (doc.exists ? doc.data() : {}) as Record<string, number | string | undefined>
-      const previousIn = Number(data.inputTokens ?? 0)
-      const previousOut = Number(data.outputTokens ?? 0)
-      const previousLabel = Number(data[`calls_${label}`] ?? 0)
+      const add = (field: string, amount: number): number => Number(data[field] ?? 0) + amount
       tx.set(ref, {
         localDate,
-        inputTokens: previousIn + usage.inputTokens,
-        outputTokens: previousOut + usage.outputTokens,
-        [`calls_${label}`]: previousLabel + 1
+        inputTokens: add('inputTokens', call.inputTokens),
+        outputTokens: add('outputTokens', call.outputTokens),
+        thinkingTokens: add('thinkingTokens', call.thinkingTokens),
+        [`calls_${call.label}`]: add(`calls_${call.label}`, 1),
+        [`tokens_${call.label}`]: add(`tokens_${call.label}`, tokens)
       }, { merge: true })
+      tx.create(ref.collection('calls').doc(), { ...call })
     })
   } catch (error) {
     console.error(JSON.stringify({ event: 'llm.usage.failed', localDate, error: String(error) }))
@@ -439,26 +442,38 @@ export async function recordLlmUsage (
 }
 
 /**
- * Daily model usage for a list of dates, for the admin page (SPEC-008).
- * Counts and token totals only — never prompt or response text.
+ * Daily model usage for a list of dates, for the admin page (SPEC-008 10u).
+ * `calls` counts completed calls; the separate `calls` field on the document
+ * is the daily ceiling's counter and includes failed attempts.
  */
-export async function llmUsageForDates (dates: string[]): Promise<Array<{
-  localDate: string, calls: number, inputTokens: number, outputTokens: number, byLabel: Record<string, number>
-}>> {
+export async function llmUsageForDates (dates: string[]): Promise<LlmDayUsage[]> {
   if (dates.length === 0) return []
   const docs = await db().getAll(...dates.map((date) => db().collection('llmUsage').doc(date)))
   return docs.map((doc, index) => {
     const data = (doc.exists ? doc.data() : {}) as Record<string, number | string | undefined>
-    const byLabel: Record<string, number> = {}
+    const tokensByLabel: Record<string, number> = {}
+    let calls = 0
     for (const [key, value] of Object.entries(data)) {
-      if (key.startsWith('calls_')) byLabel[key.slice(6)] = Number(value ?? 0)
+      if (key.startsWith('tokens_')) tokensByLabel[key.slice(7)] = Number(value ?? 0)
+      if (key.startsWith('calls_')) calls += Number(value ?? 0)
     }
+    const totalTokens = Object.values(tokensByLabel).reduce((sum, n) => sum + n, 0)
+    return { localDate: dates[index], calls, tokensByLabel, totalTokens }
+  })
+}
+
+/** A day's completed calls, oldest first (SPEC-008 10u). */
+export async function llmCallsFor (localDate: string): Promise<LlmCallRecord[]> {
+  const snap = await db().collection('llmUsage').doc(localDate).collection('calls').orderBy('at').get()
+  return snap.docs.map((doc) => {
+    const data = doc.data()
     return {
-      localDate: dates[index],
-      calls: Number(data.calls ?? 0),
+      at: data.at.toDate(),
+      label: String(data.label ?? ''),
+      teamId: String(data.teamId ?? ''),
       inputTokens: Number(data.inputTokens ?? 0),
       outputTokens: Number(data.outputTokens ?? 0),
-      byLabel
+      thinkingTokens: Number(data.thinkingTokens ?? 0)
     }
   })
 }
@@ -656,6 +671,7 @@ export const firestoreStore: Store = {
   reserveLlmCall,
   recordLlmUsage,
   llmUsageForDates,
+  llmCallsFor,
   llmUsageFor,
   claimBlockerAlert,
   releaseBlockerAlert,

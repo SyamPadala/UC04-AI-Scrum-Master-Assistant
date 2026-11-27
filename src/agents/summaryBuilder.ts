@@ -18,6 +18,8 @@ import { parseSummary, type SummaryOutput } from './schema.js'
 
 export interface Agent2Options {
   timeoutMs: number
+  /** Recorded with the call's usage only (SPEC-008 10u); never sent to the model. */
+  teamId?: string
   maxRetries: number
 }
 
@@ -38,7 +40,8 @@ export async function buildSummaryText (
     // Gemini counts its thinking against this limit; 2500 cut the JSON off (23 Oct 2026).
     maxOutputTokens: 8192,
     timeoutMs: options.timeoutMs,
-    label: 'agent2'
+    label: 'agent2',
+    ...(options.teamId === undefined ? {} : { teamId: options.teamId })
   }
 
   let lastError: unknown

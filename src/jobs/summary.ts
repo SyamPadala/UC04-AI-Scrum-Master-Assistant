@@ -222,7 +222,7 @@ export async function runSummary (
 
   let built
   try {
-    built = await buildSummaryText(facts, deps.llm, config.agent2)
+    built = await buildSummaryText(facts, deps.llm, { ...config.agent2, teamId: team.teamId })
   } catch (error) {
     // No fallback summary: nothing is sent, and the failure is visible.
     await reportSummaryFailure(team, localDate, error instanceof Error ? error.message : String(error))
